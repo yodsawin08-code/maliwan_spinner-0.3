@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maliwan Spinner 0.3</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;900&family=Orbitron:wght@500;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root { 
+            --primary: #0066FF;       /* สีฟ้า Maliwan */
+            --primary-dark: #0044AA; 
+            --accent: #FF3300;        /* สีแดงสำหรับปุ่มหยุด/ลบ */
+            --bg-main: #F0F7FF;       /* พื้นหลังสีฟ้าอ่อน */
+            --panel-bg: #FFFFFF;      /* พื้นหลังแผงควบคุมสีขาว */
+            --text-main: #333333;     /* ตัวหนังสือสีเข้ม */
+            --text-light: #666666;    /* ตัวหนังสือสีเทา */
+            --border-color: #CCE0FF;  /* เส้นขอบสีฟ้าจาง */
+            --success: #28a745;       /* สีเขียว */
+        }
+        
+        body { 
+            background: var(--bg-main); color: var(--text-main); font-family: 'Kanit', sans-serif; 
+            margin: 0; display: flex; height: 100vh; overflow: hidden;
+            /* พื้นหลังไล่ระดับสีฟ้าขาว */
+            background-image: linear-gradient(135deg, #FFFFFF 0%, #E6F2FF 100%);
+            background-size: cover; background-position: center;
+        }
+
+        /* =========================================
+           CONTROLLER MODE (Dashboard Layout - Light Theme)
+           ========================================= */
+        body.controller-mode {
+            overflow-y: auto;
+            display: block;
+            padding: 20px;
+        }
+
+        body.controller-mode .stage { display: none; }
+        
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 20px;
+            max-width: 1600px;
+            margin: 0 auto;
+            height: calc(100vh - 40px);
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex; flex-direction: column; gap: 15px;
+            box-shadow: 0 5px 20px rgba(0, 102, 255, 0.05); /* เงาสีฟ้าจางๆ */
+        }
+
+        .panel-header {
+            font-size: 1.1rem; font-weight: 900; color: var(--primary);
+            border-bottom: 2px solid var(--border-color); padding-bottom: 10px; margin-bottom: 5px;
+            text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 10px;
+        }
+
+        .control-column { display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+        .data-column { display: flex; flex-direction: column; gap: 20px; overflow: hidden; }
+
+        /* Input & Select Light Mode */
+        select, textarea {
+            width: 100%; background: #F9FCFF; border: 1px solid #D1D9E6; color: #333;
+            padding: 12px; border-radius: 8px; font-family: 'Kanit'; font-size: 1rem;
+            outline: none; transition: border 0.3s;
+        }
+        select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.1); }
+        textarea { height: 150px; resize: vertical; }
+
+        /* Dashboard Table Light Mode */
+        .dashboard-table-container {
+            flex-grow: 1; overflow-y: auto;
+            background: #FFFFFF; border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #E6F2FF; color: var(--primary); position: sticky; top: 0; padding: 12px; text-align: left; font-weight: bold; }
+        td { padding: 12px; border-bottom: 1px solid #EEE; color: #333; }
+        tr:nth-child(even) { background: #F9FCFF; }
+        tr:hover { background: #F0F7FF; }
+        
+        .promo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .promo-thumb {
+            width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 6px;
+            cursor: pointer; border: 2px solid #EEE; transition: 0.2s; opacity: 0.8;
+        }
+        .promo-thumb:hover { opacity: 1; border-color: var(--primary); transform: translateY(-2px); }
+        .promo-thumb.active-live {
+            border: 3px solid var(--success); opacity: 1;
+            box-shadow: 0 0 15px rgba(40, 167, 69, 0.3); transform: scale(1.02);
+        }
+
+        /* Buttons Light/Blue Theme */
+        .btn-block {
+            width: 100%; padding: 15px; border: none; border-radius: 8px;
+            font-weight: 900; font-size: 1.1rem; cursor: pointer; color: #fff;
+            transition: 0.2s; font-family: 'Kanit'; text-transform: uppercase;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .btn-open { background: var(--success); margin-bottom: 10px; }
+        .btn-open:hover { filter: brightness(1.1); }
+        
+        .btn-spin { 
+            background: linear-gradient(135deg, #0066FF, #0044AA); 
+            font-size: 1.5rem; 
+        }
+        .btn-spin:active { transform: translateY(2px); box-shadow: none; }
+        .btn-spin:disabled { background: #CCC; cursor: not-allowed; opacity: 0.7; box-shadow: none; }
+        
+        .btn-stop { background: var(--accent); display: none; font-size: 1.5rem; }
+        
+        .btn-reset { background: #EEE; color: #555; margin-top: 10px; font-size: 0.9rem; padding: 10px; box-shadow: none; border: 1px solid #CCC; }
+        .btn-reset:hover { background: #ffcccc; color: #d9534f; border-color: #d9534f; }
+
+        .btn-save { background: #17a2b8; margin-top: 5px; font-size: 0.9rem; padding: 10px; }
+
+        .status-badge {
+            display: inline-block; padding: 5px 12px; border-radius: 20px;
+            background: #EEE; color: #777; font-size: 0.85rem; margin-top: 5px; font-weight: 600;
+        }
+        .status-badge.connected { background: #e6ffed; color: #28a745; border: 1px solid #28a745; }
+
+        /* =========================================
+           RECEIVER MODE (Display Screen)
+           ========================================= */
+        body.receiver-mode { display: flex; background: #F0F8FF; } /* พื้นหลังจอโชว์ */
+        body.receiver-mode .dashboard-grid { display: none !important; }
+        .stage { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; width: 100%; height: 100%; }
+        
+        /* ปรับสี Logo และ Text ในจอโชว์ให้เข้ากับธีมขาว */
+        .brand-logo { position: absolute; top: 40px; right: 50px; width: 200px; z-index: 50; }
+        .acg-logo { position: absolute; top: 40px; left: 50px; width: 180px; z-index: 50; }
+
+        .current-prize-display {
+            position: absolute; top: 130px; 
+            font-size: 1.8rem; font-weight: 900; color: var(--primary);
+            background: rgba(255, 255, 255, 0.9); padding: 10px 40px; border-radius: 50px;
+            border: 3px solid var(--primary); box-shadow: 0 10px 30px rgba(0, 102, 255, 0.2);
+        }
+
+        .gauge-container {
+            position: relative; width: 500px; height: 500px;
+            background-image: url('pattern.png'); /* Pattern should ideally be light/transparent */
+            background-size: contain; background-repeat: no-repeat; background-position: center;
+            border-radius: 50%;
+            box-shadow: 0 20px 60px rgba(0, 102, 255, 0.2), inset 0 0 60px rgba(255,255,255,0.8);
+            border: 8px solid #FFF; transition: transform 0.3s;
+            background-color: #EBF5FF; 
+        }
+        .needle { 
+            position: absolute; width: 8px; height: 180px; 
+            background: linear-gradient(to top, var(--primary) 50%, #80b3ff 100%); 
+            top: 50%; left: 50%; transform-origin: bottom center; 
+            transform: translate(-50%, -100%) rotate(-120deg);
+            z-index: 10; border-radius: 50px 50px 0 0; 
+            filter: drop-shadow(0 2px 5px rgba(0,0,0,0.2));
+            transition: transform 0.1s linear; 
+        }
+        .center-cap { 
+            width: 46px; height: 46px; background: #FFF; border: 4px solid var(--primary); 
+            border-radius: 50%; position: absolute; top: 50%; left: 50%; 
+            transform: translate(-50%, -50%); z-index: 11; box-shadow: 0 0 15px rgba(0,0,0,0.1);
+        }
+
+        .odometer-box {
+            margin-top: -60px; background: #FFF; border: 4px solid var(--primary); border-radius: 20px;
+            padding: 15px 50px; min-width: 500px; text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 102, 255, 0.15); z-index: 20; position: relative; overflow: hidden; transition: transform 0.3s;
+        }
+        .odometer-label { color: var(--text-light); font-size: 1rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 5px; font-weight: bold; }
+        #display-name {
+            font-family: 'Orbitron', monospace; font-size: 3.5rem; font-weight: 900; color: var(--text-main);
+            white-space: nowrap; height: 80px; line-height: 80px; transition: filter 0.2s;
+        }
+        .blur-fast { filter: blur(3px); opacity: 0.7; transform: scale(1.02); color: var(--primary) !important; }
+
+        /* Overlays */
+        #flash-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fff; opacity: 0; pointer-events: none; z-index: 999; }
+        @keyframes flashAnim { 0% { opacity: 0; } 10% { opacity: 0.8; } 100% { opacity: 0; } }
+
+        #promo-overlay {
+            position: absolute; inset: 0; z-index: 500;
+            background: rgba(255,255,255,0.95); backdrop-filter: blur(5px);
+            display: flex; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        #promo-overlay.active { opacity: 1; pointer-events: auto; }
+        #promo-image {
+            max-width: 90%; max-height: 90%;
+            border-radius: 15px; box-shadow: 0 30px 80px rgba(0, 102, 255, 0.3);
+            border: 4px solid #FFF;
+            transform: scale(0.9); transition: transform 0.4s cubic-bezier(0.17, 0.67, 0.33, 1.4);
+        }
+        #promo-overlay.active #promo-image { transform: scale(1); }
+
+        .corner-btn {
+            position: fixed; bottom: 20px; background: #FFF; color: var(--primary);
+            border: 2px solid var(--primary); padding: 10px; border-radius: 12px;
+            cursor: pointer; z-index: 200; transition: 0.3s; font-family: 'Kanit'; font-weight: bold;
+            display: flex; align-items: center; justify-content: center; width: 50px; height: 50px; font-size: 1.2rem;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .corner-btn:hover { background: var(--primary); color: #fff; }
+        .btn-mute { left: 20px; }
+        .btn-fullscreen { right: 20px; width: auto; padding: 0 25px; }
+
+    </style>
+</head>
+<body class="controller-mode"> 
+
+    <div id="flash-overlay"></div>
+    <div id="promo-overlay">
+        <img id="promo-image" src="" alt="Promotion">
+    </div>
+
+    <div id="display-controls" style="display:none;">
+        <button class="corner-btn btn-mute" onclick="toggleMute()">🔊</button>
+        <button class="corner-btn btn-fullscreen" onclick="togglePresentationMode()">⛶</button>
+    </div>
+
+    <div class="stage">
+        <img src="logo2.jpeg" class="acg-logo" alt="ACG">
+        <img src="logo.jpg" class="brand-logo" alt="Maliwan" onerror="this.src='logo.png';">
+        
+        <div class="current-prize-display" id="stage-prize-name">SELECT PRIZE</div>
+
+        <div class="gauge-container" id="gauge-container">
+            <div class="needle" id="needle"></div>
+            <div class="center-cap"></div>
+        </div>
+        <div class="odometer-box" id="odometer-box">
+            <div class="odometer-label">LUCKY DRAW ODOMETER</div>
+            <div id="display-name">--- READY ---</div>
+        </div>
+    </div>
+
+    <audio id="sfx-start" src="sound_start.mp3"></audio>
+    <audio id="sfx-rev" src="sound_rev.mp3" loop></audio>
+    <audio id="sfx-brake" src="sound_brake.mp3"></audio>
+    <audio id="sfx-win" src="sound_win.mp3"></audio>
+
+    <div class="dashboard-grid">
+        
+        <div class="control-column">
+            
+            <div class="panel">
+                <div class="panel-header">1. การเชื่อมต่อ (Connection)</div>
+                <button class="btn-block btn-open" onclick="openPopup()">🖥️ เปิดจอแสดงผล (Open Display)</button>
+                <div class="status-badge" id="conn-status">⚪ Waiting for connection...</div>
+                <button class="btn-block btn-save" onclick="sendDataToChild()">🔄 Force Sync Data</button>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">2. ควบคุมการหมุน (Control)</div>
+                <button class="btn-block btn-spin" id="btn-remote-start" onclick="remoteCommand('SPIN')">▶️ SPIN START</button>
+                <button class="btn-block btn-stop" id="btn-remote-stop" onclick="remoteCommand('STOP')">⏹️ BRAKE / STOP</button>
+                <div style="font-size:0.9rem; color:#555; text-align:center; margin-top:10px; background:#F0F7FF; padding:10px; border-radius:8px;">
+                    รางวัลปัจจุบัน: <strong id="dash-prize-name" style="color:var(--primary)">-</strong><br>
+                    สถานะ: <span id="dash-prize-qty">-</span>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">3. รูปภาพโปรโมชั่น (Promo)</div>
+                <label class="promo-uploader">
+                    + คลิกเพิ่มรูปภาพ (JPG/PNG)
+                    <input type="file" id="promo-input" multiple accept="image/*" style="display:none" onchange="handlePromoUpload(event)">
+                </label>
+                <div class="promo-grid" id="promo-grid"></div>
+                <div style="font-size:0.8rem; color:#888;">* กดที่รูป 1 ครั้งเพื่อโชว์ / กดซ้ำเพื่อเอาลง</div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">4. ตั้งค่ารางวัล & รายชื่อ</div>
+                <select id="prize-selector" onchange="updatePrizeSelection()"></select>
+                <div style="margin-top:10px; font-weight:bold; color:#555;">รายชื่อผู้เล่น:</div>
+                <textarea id="name-input" placeholder="วางรายชื่อที่นี่... (1 บรรทัด = 1 ชื่อ)"></textarea>
+                <div style="font-size:0.8rem; text-align:right;">จำนวน: <span id="count" style="color:var(--primary)">0</span> คน</div>
+                
+                <button class="btn-block btn-reset" onclick="resetSystem()">⚠️ RESET FACTORY</button>
+                <button class="btn-block btn-save" style="background:#555;" onclick="exportWinners()">📥 EXPORT CSV</button>
+            </div>
+
+        </div>
+
+        <div class="data-column">
+            <div class="panel" style="height:100%; padding:0; overflow:hidden; display:flex; flex-direction:column;">
+                <div style="padding:15px; border-bottom:1px solid #EEE; display:flex; justify-content:space-between; align-items:center; background:#FAFAFA;">
+                    <div class="panel-header" style="border:none; margin:0;">🏆 Real-time Winner Dashboard</div>
+                    <div style="font-size:0.8rem; color:#888;">Live Updates</div>
+                </div>
+                
+                <div class="dashboard-table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:10%;">#</th>
+                                <th style="width:40%;">รางวัล (Prize)</th>
+                                <th style="width:50%;">ผู้โชคดี (Winner)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashboard-table-body">
+                            <tr><td colspan="3" style="text-align:center; color:#999; padding:30px;">ยังไม่มีประวัติผู้ชนะ</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- MODE DETECTION ---
+        let isReceiver = false;
+        let popupWindow = null;
+        let currentActiveImageSrc = null; 
+
+        if (window.opener) {
+            isReceiver = true;
+            document.body.classList.remove('controller-mode');
+            document.body.classList.add('receiver-mode');
+            document.title = "Maliwan Display Screen";
+            document.getElementById('display-controls').style.display = 'flex'; 
+        }
+
+        // --- MALIWAN DATA STRUCTURE ---
+        const defaultPrizes = [
+            { name: "iPhone 17 / 256 GB ⭐", total: 1, current: 1 },
+            { name: "iPad", total: 2, current: 2 },
+            { name: "Xiaomi Robot Vacuum E5", total: 2, current: 2 },
+            { name: "Xiaomi Redmi Watch 3 Active", total: 5, current: 5 },
+            { name: "Xiaomi Smart Air Purifier 4 Compact", total: 5, current: 5 },
+            { name: "บัตรน้ำมัน 1000 บาท", total: 5, current: 5 },
+            { name: "บัตรโลตัส 300 บาท", total: 15, current: 15 },
+            { name: "🎲 รางวัลพิเศษ / อิสระ (ไม่จำกัด)", total: 999, current: 999, isInfinite: true } 
+        ];
+
+        let prizesData = JSON.parse(JSON.stringify(defaultPrizes));
+        let selectedPrizeIndex = 0;
+        let names = []; 
+        let winnersLog = []; 
+        let isRunning = false; 
+        let animationFrameId; 
+        let isMuted = false;
+
+        const elName = document.getElementById('display-name'); 
+        const elNeedle = document.getElementById('needle');
+        const prizeSelector = document.getElementById('prize-selector');
+        const stagePrizeName = document.getElementById('stage-prize-name'); 
+        const dashPrizeName = document.getElementById('dash-prize-name');   
+        const dashPrizeQty = document.getElementById('dash-prize-qty');     
+        const countDisplay = document.getElementById('count');
+        const tableBody = document.getElementById('dashboard-table-body');
+        
+        const btnRemoteStart = document.getElementById('btn-remote-start');
+        const btnRemoteStop = document.getElementById('btn-remote-stop');
+
+        const sndStart = document.getElementById('sfx-start'); 
+        const sndRev = document.getElementById('sfx-rev');
+        const sndBrake = document.getElementById('sfx-brake'); 
+        const sndWin = document.getElementById('sfx-win');
+        const allSounds = [sndStart, sndRev, sndBrake, sndWin];
+
+        window.onload = function() {
+            loadSystemState();
+            initPrizeDropdown();
+            updatePrizeSelection();
+            updateCount();
+            renderDashboard();
+        };
+
+        window.addEventListener('message', (event) => {
+            const data = event.data;
+            if (!data || !data.type) return;
+
+            if (isReceiver) {
+                if (data.type === 'SYNC_DATA') {
+                    document.getElementById('name-input').value = data.names;
+                    prizesData = data.prizesData;
+                    winnersLog = data.winnersLog;
+                    initPrizeDropdown();
+                    prizeSelector.value = data.selectedIndex;
+                    updatePrizeSelection();
+                    updateCount();
+                } 
+                else if (data.type === 'CMD_SPIN') phase1RevUp();
+                else if (data.type === 'CMD_STOP') phase2Drift();
+                else if (data.type === 'CMD_PROMO') showPromo(data.imageData);
+                else if (data.type === 'CMD_CLOSE_PROMO') closePromo();
+            } 
+            else {
+                if (data.type === 'REPORT_WIN') handleRemoteWin(data.winnerName);
+            }
+        });
+
+        // --- CONTROLLER FUNCTIONS ---
+        function openPopup() {
+            popupWindow = window.open(window.location.href, '_blank', 'width=1200,height=800');
+            if (popupWindow) {
+                document.getElementById('conn-status').innerHTML = "🟢 Connected";
+                document.getElementById('conn-status').classList.add('connected');
+                setTimeout(() => sendDataToChild(), 1000);
+            } else {
+                alert("⚠️ Popup ถูกบล็อก! กรุณากดอนุญาตที่แถบ URL");
+            }
+        }
+
+        function sendDataToChild() {
+            if (popupWindow && !popupWindow.closed) {
+                const payload = {
+                    type: 'SYNC_DATA',
+                    names: document.getElementById('name-input').value,
+                    prizesData: prizesData,
+                    winnersLog: winnersLog,
+                    selectedIndex: prizeSelector.value
+                };
+                popupWindow.postMessage(payload, '*');
+            }
+        }
+
+        function remoteCommand(cmd) {
+            if (popupWindow && !popupWindow.closed) {
+                if (cmd === 'SPIN') {
+                    popupWindow.postMessage({ type: 'CMD_SPIN' }, '*');
+                    btnRemoteStart.style.display = 'none';
+                    btnRemoteStop.style.display = 'inline-block';
+                } else if (cmd === 'STOP') {
+                    popupWindow.postMessage({ type: 'CMD_STOP' }, '*');
+                    btnRemoteStart.style.display = 'inline-block';
+                    btnRemoteStop.style.display = 'none';
+                } else if (cmd === 'CLOSE_PROMO') {
+                    popupWindow.postMessage({ type: 'CMD_CLOSE_PROMO' }, '*');
+                    document.querySelectorAll('.promo-thumb').forEach(el => el.classList.remove('active-live'));
+                }
+            } else {
+                if(!isReceiver && cmd !== 'CLOSE_PROMO') alert("❌ ยังไม่ได้เปิดจอแสดงผล");
+            }
+        }
+
+        function handleRemoteWin(winnerName) {
+            const prize = prizesData[selectedPrizeIndex];
+            if (!prize.isInfinite) prize.current--;
+            
+            winnersLog.unshift({ prize: prize.name, name: winnerName });
+            names = names.filter(n => n !== winnerName);
+            document.getElementById('name-input').value = names.join('\n');
+            
+            updatePrizeSelection();
+            renderDashboard();
+            updateCount();
+            saveSystemState();
+            sendDataToChild();
+            
+            btnRemoteStart.style.display = 'inline-block';
+            btnRemoteStop.style.display = 'none';
+        }
+
+        function handlePromoUpload(event) {
+            const files = event.target.files;
+            const grid = document.getElementById('promo-grid');
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const imageData = e.target.result; 
+                    const img = document.createElement('img');
+                    img.src = imageData;
+                    img.className = 'promo-thumb';
+                    img.onclick = () => togglePromo(img, imageData);
+                    grid.appendChild(img);
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function togglePromo(imgElement, imageData) {
+            if (isReceiver) return; 
+            if (!popupWindow || popupWindow.closed) { alert("❌ ยังไม่ได้เปิดจอแสดงผล"); return; }
+
+            if (currentActiveImageSrc === imageData) {
+                popupWindow.postMessage({ type: 'CMD_CLOSE_PROMO' }, '*');
+                imgElement.classList.remove('active-live');
+                currentActiveImageSrc = null;
+            } else {
+                document.querySelectorAll('.promo-thumb').forEach(el => el.classList.remove('active-live'));
+                popupWindow.postMessage({ type: 'CMD_PROMO', imageData: imageData }, '*');
+                imgElement.classList.add('active-live');
+                currentActiveImageSrc = imageData;
+            }
+        }
+
+        function showPromo(imageData) {
+            const overlay = document.getElementById('promo-overlay');
+            const img = document.getElementById('promo-image');
+            img.src = imageData;
+            overlay.classList.add('active');
+        }
+
+        function closePromo() {
+            document.getElementById('promo-overlay').classList.remove('active');
+        }
+
+        function renderDashboard() {
+            if(isReceiver) return;
+            tableBody.innerHTML = "";
+            if (winnersLog.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#999; padding:20px;">ยังไม่มีประวัติผู้ชนะ</td></tr>';
+                return;
+            }
+            winnersLog.forEach((w, index) => {
+                const tr = document.createElement('tr');
+                const displayNum = winnersLog.length - index;
+                tr.innerHTML = `<td>${displayNum}</td><td style="color:var(--primary); font-weight:bold;">${w.prize}</td><td>${w.name}</td>`;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        function initPrizeDropdown() {
+            const currentVal = prizeSelector.value;
+            prizeSelector.innerHTML = "";
+            prizesData.forEach((p, index) => {
+                const option = document.createElement("option");
+                option.value = index;
+                option.text = p.name;
+                prizeSelector.appendChild(option);
+            });
+            if(currentVal && currentVal < prizesData.length) prizeSelector.value = currentVal;
+            else prizeSelector.value = 0;
+        }
+
+        function updatePrizeSelection() {
+            selectedPrizeIndex = parseInt(prizeSelector.value);
+            const prize = prizesData[selectedPrizeIndex];
+            stagePrizeName.innerText = prize.name;
+            dashPrizeName.innerText = prize.name;
+            
+            if (prize.isInfinite) {
+                dashPrizeQty.innerText = "ไม่จำกัด (∞)";
+                btnRemoteStart.disabled = false;
+                btnRemoteStart.style.background = "linear-gradient(135deg, #9933cc, #660099)";
+                btnRemoteStart.innerText = "▶️ SPIN (FREE)";
+            } else {
+                dashPrizeQty.innerText = `${prize.current} / ${prize.total}`;
+                if (prize.current <= 0) {
+                    dashPrizeQty.style.color = 'red';
+                    dashPrizeQty.innerText += " (หมด)";
+                    btnRemoteStart.disabled = true;
+                    btnRemoteStart.innerText = "รางวัลหมด (EMPTY)";
+                } else {
+                    dashPrizeQty.style.color = 'var(--success)';
+                    btnRemoteStart.disabled = false;
+                    btnRemoteStart.style.background = "linear-gradient(135deg, #0066FF, #0044AA)";
+                    btnRemoteStart.innerText = "▶️ SPIN START";
+                }
+            }
+        }
+
+        document.getElementById('name-input').addEventListener('input', () => {
+            updateCount();
+            saveSystemState();
+            if(!isReceiver) sendDataToChild();
+        });
+        
+        prizeSelector.addEventListener('change', () => {
+             updatePrizeSelection();
+             saveSystemState();
+             if(!isReceiver) sendDataToChild();
+        });
+
+        function updateCount() {
+            const rawText = document.getElementById('name-input').value;
+            const list = rawText.split('\n').filter(t => t.trim() !== '');
+            countDisplay.innerText = list.length;
+            names = list;
+        }
+
+        function phase1RevUp() {
+            if (isReceiver) {
+                isRunning = true;
+                elName.style.color = 'var(--primary)';
+                elName.classList.add('blur-fast');
+                allSounds.forEach(s => s.volume = 1.0);
+                sndStart.currentTime = 0; sndStart.play();
+                setTimeout(() => { if(isRunning) sndRev.play(); }, 600);
+                let lastTime = 0;
+                const revLoop = (timestamp) => {
+                    if(!isRunning) return;
+                    if (timestamp - lastTime > 30) {
+                        elName.innerText = names[Math.floor(Math.random() * names.length)];
+                        lastTime = timestamp;
+                    }
+                    const vibration = 120 + Math.sin(timestamp / 20) * 5; 
+                    elNeedle.style.transform = `translate(-50%, -100%) rotate(${vibration}deg)`;
+                    animationFrameId = requestAnimationFrame(revLoop);
+                };
+                animationFrameId = requestAnimationFrame(revLoop);
+            }
+        }
+
+        function phase2Drift() {
+            if (!isRunning) return;
+            cancelAnimationFrame(animationFrameId);
+            sndRev.pause(); sndRev.currentTime = 0; sndBrake.play();
+            let startTime = null;
+            let duration = 3000;
+            let startAngle = 120;
+            let endAngle = -120;
+            const brakeLoop = (timestamp) => {
+                if (!startTime) startTime = timestamp;
+                const elapsed = timestamp - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const ease = 1 - Math.pow(1 - progress, 3);
+                const currentAngle = startAngle + (endAngle - startAngle) * ease;
+                elNeedle.style.transform = `translate(-50%, -100%) rotate(${currentAngle}deg)`;
+                if (Math.random() > ease * 0.8) { 
+                     elName.innerText = names[Math.floor(Math.random() * names.length)];
+                }
+                if (progress < 1) {
+                    if(progress > 0.8) elName.classList.remove('blur-fast');
+                    requestAnimationFrame(brakeLoop);
+                } else {
+                    finalizeWinner(); 
+                }
+            };
+            requestAnimationFrame(brakeLoop);
+        }
+
+        function finalizeWinner() {
+            const winnerIndex = Math.floor(Math.random() * names.length);
+            const winnerName = names[winnerIndex];
+            isRunning = false;
+            elName.innerText = winnerName; 
+            elName.style.color = "#333";
+            elName.classList.remove('blur-fast');
+            elNeedle.style.transform = `translate(-50%, -100%) rotate(-120deg)`;
+            const flash = document.getElementById('flash-overlay');
+            flash.style.animation = "flashAnim 0.5s ease-out";
+            setTimeout(() => { flash.style.animation = ""; }, 500);
+            confetti({ particleCount: 250, spread: 100, origin: { y: 0.7 }, colors: ['#0066FF', '#FFFFFF', '#FFD700'] });
+            sndStart.pause(); sndStart.currentTime = 0;
+            sndRev.pause(); sndRev.currentTime = 0;
+            sndBrake.pause(); sndBrake.currentTime = 0;
+            sndWin.currentTime = 0;
+            sndWin.volume = 1.0;
+            sndWin.play();
+            if (isReceiver && window.opener) {
+                window.opener.postMessage({ type: 'REPORT_WIN', winnerName: winnerName }, '*');
+            }
+        }
+
+        function saveSystemState() {
+            if (!isReceiver) {
+                const state = {
+                    names: document.getElementById('name-input').value,
+                    prizesData: prizesData,
+                    winnersLog: winnersLog,
+                    selectedPrizeIndex: prizeSelector.value
+                };
+                localStorage.setItem('maliwan_data_03', JSON.stringify(state)); 
+            }
+        }
+
+        function loadSystemState() {
+            let saved = localStorage.getItem('maliwan_data_03');
+            if (saved) {
+                const state = JSON.parse(saved);
+                document.getElementById('name-input').value = state.names || "";
+                if(state.prizesData) prizesData = state.prizesData;
+                if(state.winnersLog) winnersLog = state.winnersLog;
+                if(state.selectedPrizeIndex !== undefined) {
+                    setTimeout(() => {
+                        prizeSelector.value = state.selectedPrizeIndex;
+                        updatePrizeSelection();
+                    }, 50);
+                }
+            }
+        }
+
+        function resetSystem() {
+            if(confirm("⚠️ ล้างข้อมูลทั้งหมดใช่หรือไม่?")) {
+                const keys = ['maliwan_data_03', 'autoclik_data_09', 'autoclik_data_08'];
+                keys.forEach(k => localStorage.removeItem(k));
+                location.reload();
+            }
+        }
+
+        function exportWinners() {
+            if(winnersLog.length === 0) return alert("ยังไม่มีรายชื่อผู้ชนะ");
+            let csvContent = "data:text/csv;charset=utf-8,\uFEFFลำดับ,รางวัล,ผู้โชคดี\n";
+            [...winnersLog].reverse().forEach((w, index) => {
+                csvContent += `${index + 1},"${w.prize}","${w.name}"\n`;
+            });
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "maliwan_winners.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            allSounds.forEach(s => s.muted = isMuted);
+            document.querySelector('.btn-mute').innerText = isMuted ? "🔇" : "🔊";
+        }
+
+        function togglePresentationMode() {
+            document.body.classList.toggle('presentation-mode');
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(err=>{});
+            else if (document.exitFullscreen) document.exitFullscreen();
+        }
+    </script>
+</body>
+</html>
